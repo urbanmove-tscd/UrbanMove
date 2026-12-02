@@ -6,7 +6,7 @@ Ejemplo completo: services/inventory/app/api.py
 
 from fastapi import APIRouter, HTTPException, Request
 
-from .domain.model import InvalidTransition, Vehicle, VehicleNotFound, VehicleStatus
+from .domain.model import InvalidTransition, Vehicle, VehicleNotFound, VehicleStatus, VehicleType
 
 SERVICE_NAME = "availability"
 
@@ -40,7 +40,12 @@ def get_vehicle(vehicle_id: str, request: Request):
 
 
 @router.get("/availability", response_model=list[Vehicle])
-def list_vehicles(request: Request, zone_id=None, vehicle_type=None, status=None):
+def list_vehicles(
+    request: Request,
+    zone_id=None,
+    vehicle_type: VehicleType | None = None,
+    status: VehicleStatus | None = None,
+):
     """Lista los vehículos que cumplen los filtros."""
     service = request.app.state.availability_service
     return service.list_vehicles(zone_id=zone_id, vehicle_type=vehicle_type, status=status)
