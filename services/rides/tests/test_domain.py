@@ -4,7 +4,7 @@ from datetime import datetime, timedelta, timezone
 
 import pytest
 
-from app.domain.model import RideNotFound, RideStatus, VehicleNotAvailable
+from app.domain.model import ReservationNotValid, RideNotFound, RideStatus, VehicleNotAvailable
 from app.service import RideService
 
 
@@ -102,5 +102,52 @@ def test_vehiculo_no_disponible_no_guarda_ni_publica(repo, publisher, clock):
     service = RideService(repo, BadChecker(), publisher, clock)
     with pytest.raises(VehicleNotAvailable):
         service.start_ride("u1", "v1", "centro")
+    assert repo.rides == {}
+    assert publisher.events == []
+
+
+# ---------- viajes que vienen de una reserva ----------
+
+
+class StatusChecker:
+    def __init__(self, status):
+        self.status = status
+
+    def check_vehicle(self, vehicle_id):
+        return self.status
+
+
+class FakeReservations:
+    """Simula reservations: solo acepta la reserva R1 del usuario u1 para el vehículo v1."""
+
+    def __init__(self):
+        self.fulfilled = []
+
+    def fulfill(self, reservation_id, user_id, vehicle_id):
+        if (reservation_id, user_id, vehicle_id) != ("R1", "u1", "v1"):
+            raise ReservationNotValid("reserva no válida")
+        self.fulfilled.append(reservation_id)
+
+
+def test_vehiculo_reservado_sin_reserva_se_rechaza(repo, publisher, clock):
+    service = RideService(repo, StatusChecker("RESERVED"), publisher, clock, FakeReservations())
+    with pytest.raises(VehicleNotAvailable):
+        service.start_ride("u2", "v1", "centro")
+    assert repo.rides == {}
+
+
+def test_viaje_con_reserva_la_marca_como_usada(repo, publisher, clock):
+    reservations = FakeReservations()
+    service = RideService(repo, StatusChecker("RESERVED"), publisher, clock, reservations)
+    ride = service.start_ride("u1", "v1", "centro", reservation_id="R1")
+    assert ride.reservation_id == "R1"
+    assert reservations.fulfilled == ["R1"]
+    assert publisher.events == ["RideStarted"]
+
+
+def test_reserva_de_otro_usuario_no_inicia_viaje(repo, publisher, clock):
+    service = RideService(repo, StatusChecker("RESERVED"), publisher, clock, FakeReservations())
+    with pytest.raises(ReservationNotValid):
+        service.start_ride("u2", "v1", "centro", reservation_id="R1")
     assert repo.rides == {}
     assert publisher.events == []

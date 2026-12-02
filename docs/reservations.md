@@ -64,6 +64,8 @@ Cuerpo de `POST /reservations`:
 
 **Comprobación de disponibilidad.** Si `AVAILABILITY_URL` está configurada, al reservar se consulta `GET {AVAILABILITY_URL}/vehicles/{id}` con un timeout de 2 s.
 - Si availability no responde, se rechaza la reserva con 503 en lugar de reservar a ciegas.
-- Si la variable no está configurada, no se comprueba. Es el caso actual, hasta que availability exponga ese endpoint.
+- Si la variable no está configurada, no se comprueba. En docker-compose sí está configurada.
 
 **Primero guardar, después publicar.** La reserva se guarda en la BD antes de publicar el evento. Si el bus falla, la librería común reintenta y deja el evento en el *outbox*.
+
+**Relación con rides.** Al iniciar un viaje con `reservation_id`, rides consulta la reserva. Comprueba que es de ese usuario y de ese vehículo, y la marca como `FULFILLED`. Así la reserva no caduca a mitad del viaje y nadie puede usar un vehículo reservado por otra persona. Si un `ReservationExpired` o `ReservationCancelled` llega cuando el vehículo ya está `IN_USE`, availability lo ignora.

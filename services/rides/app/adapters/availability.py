@@ -32,7 +32,7 @@ class HttpAvailabilityChecker(AvailabilityChecker):
         self.base_url = base_url.rstrip("/")
         self.timeout = timeout_seconds
 
-    def check_vehicle(self, vehicle_id: str) -> None:
+    def check_vehicle(self, vehicle_id: str) -> str:
         request = urllib.request.Request(
             f"{self.base_url}/vehicles/{vehicle_id}",
             headers={CORRELATION_HEADER: get_correlation_id()},
@@ -50,3 +50,4 @@ class HttpAvailabilityChecker(AvailabilityChecker):
         status = body.get("status")
         if status not in STARTABLE_STATUSES:
             raise VehicleNotAvailable(f"{vehicle_id} está en estado {status}")
+        return status

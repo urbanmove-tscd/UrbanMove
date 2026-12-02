@@ -26,4 +26,20 @@ class EventPublisher(ABC):
 
 class AvailabilityChecker(ABC):
     @abstractmethod
-    def check_vehicle(self, vehicle_id: str) -> None: ...
+    def check_vehicle(self, vehicle_id: str) -> str:
+        """Devuelve el estado del vehículo si se puede iniciar un viaje (AVAILABLE o RESERVED).
+
+        Lanza VehicleNotAvailable o AvailabilityServiceDown.
+        """
+        ...
+
+
+class ReservationClient(ABC):
+    @abstractmethod
+    def fulfill(self, reservation_id: str, user_id: str, vehicle_id: str) -> None:
+        """Marca la reserva como usada (FULFILLED) en el servicio reservations.
+
+        Comprueba antes que la reserva es de ese usuario y de ese vehículo.
+        Lanza ReservationNotValid o ReservationsServiceDown.
+        """
+        ...

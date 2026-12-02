@@ -42,3 +42,11 @@ class VehicleNotAvailable(Exception):
 
 class AvailabilityServiceDown(Exception):
     pass
+
+
+class ReservationNotValid(Exception):
+    """La reserva no existe, no es de este usuario/vehículo o ya no está activa."""
+
+
+class ReservationsServiceDown(Exception):
+    """No se pudo contactar con el servicio de reservas (caído o timeout)."""
