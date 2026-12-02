@@ -39,7 +39,6 @@ class AvailabilityService:
     def check_health(self):
         self.repository.ping()
 
-    # ---------- consultas ----------
 
     def get_vehicle(self, vehicle_id):
         vehicle = self.repository.get(vehicle_id)
@@ -50,7 +49,6 @@ class AvailabilityService:
     def list_vehicles(self, zone_id=None, vehicle_type=None, status=None):
         return self.repository.list_vehicles(zone_id=zone_id, vehicle_type=vehicle_type, status=status)
 
-    # ---------- comandos ----------
 
     def register_vehicle(self, vehicle_id, vehicle_type, zone_id):
         """Da de alta un vehículo nuevo como AVAILABLE. Si ya existía, lo deja como está."""
@@ -124,7 +122,6 @@ class AvailabilityService:
         self.repository.save(vehicle)
         return vehicle
 
-    # ---------- eventos que llegan de la cola ----------
 
     def handle_event(self, event):
         """Aplica un evento recibido de la cola SQS.
