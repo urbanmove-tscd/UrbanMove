@@ -100,11 +100,14 @@ services:
       - "8005:8000"
     environment:
       <<: *service-env
+      AVAILABILITY_URL: http://availability:8000
     volumes:
       - reservations-data:/data
     depends_on:
       localstack:
         condition: service_healthy
+      availability:
+        condition: service_started
     restart: unless-stopped
 
   rides:
@@ -116,12 +119,15 @@ services:
     environment:
       <<: *service-env
       AVAILABILITY_URL: http://availability:8000
+      RESERVATIONS_URL: http://reservations:8000
     volumes:
       - rides-data:/data
     depends_on:
       localstack:
         condition: service_healthy
       availability:
+        condition: service_started
+      reservations:
         condition: service_started
     restart: unless-stopped
 

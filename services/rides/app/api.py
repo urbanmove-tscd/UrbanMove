@@ -8,6 +8,8 @@ from fastapi import APIRouter, HTTPException, Request
 
 from .domain.model import (
     AvailabilityServiceDown,
+    ReservationNotValid,
+    ReservationsServiceDown,
     Ride,
     RideAlreadyFinished,
     RideNotFound,
@@ -53,6 +55,12 @@ def start_ride(
     except AvailabilityServiceDown as exc:
         raise HTTPException(
             status_code=503, detail="Servicio de disponibilidad no disponible, inténtalo más tarde"
+        ) from exc
+    except ReservationNotValid as exc:
+        raise HTTPException(status_code=409, detail=str(exc)) from exc
+    except ReservationsServiceDown as exc:
+        raise HTTPException(
+            status_code=503, detail="Servicio de reservas no disponible, inténtalo más tarde"
         ) from exc
 
 

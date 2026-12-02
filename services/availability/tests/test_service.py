@@ -179,3 +179,13 @@ def test_evento_desordenado_se_descarta(service):
     event = make_event("RideFinished", {"vehicle_id": "S-1", "destination_zone": "Z02", "battery_level": 50})
     assert service.handle_event(event) is False
     assert service.get_vehicle("S-1").status == VehicleStatus.AVAILABLE  # no ha cambiado
+
+
+def test_reserva_expirada_tras_empezar_viaje_no_libera_vehiculo(service):
+    # El viaje empieza y después llega tarde ReservationExpired:
+    # el vehículo debe seguir IN_USE, no volver a AVAILABLE.
+    service.register_vehicle("S-1", "SCOOTER", "Z01")
+    service.handle_event(make_event("VehicleReserved", {"vehicle_id": "S-1"}, "ev-1"))
+    service.handle_event(make_event("RideStarted", {"vehicle_id": "S-1"}, "ev-2"))
+    service.handle_event(make_event("ReservationExpired", {"vehicle_id": "S-1"}, "ev-3"))
+    assert service.get_vehicle("S-1").status == VehicleStatus.IN_USE

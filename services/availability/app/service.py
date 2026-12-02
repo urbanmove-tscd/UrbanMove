@@ -157,7 +157,13 @@ class AvailabilityService:
             self.transition(data["vehicle_id"], VehicleStatus.RESERVED)
 
         elif event_type in ("ReservationCancelled", "ReservationExpired"):
-            self.transition(data["vehicle_id"], VehicleStatus.AVAILABLE)
+            # Solo se libera si sigue RESERVED. Si ya está IN_USE (el viaje empezó)
+            # o retirado, el evento llega tarde y no debe ponerlo AVAILABLE.
+            vehicle = self.get_vehicle(data["vehicle_id"])
+            if vehicle.status == VehicleStatus.RESERVED:
+                self.transition(data["vehicle_id"], VehicleStatus.AVAILABLE)
+            else:
+                logger.info(f"{event_type} ignorado: {vehicle.vehicle_id} está en {vehicle.status.value}")
 
         elif event_type == "RideStarted":
             self.transition(data["vehicle_id"], VehicleStatus.IN_USE)

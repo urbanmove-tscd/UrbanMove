@@ -6,6 +6,12 @@ SQLite ni SNS.
 Reglas:
 - Solo se puede iniciar un viaje si availability dice que el vehículo
   está AVAILABLE o RESERVED.
+- Si el vehículo está RESERVED, hace falta la reserva (reservation_id) y
+  tiene que ser de ese usuario: nadie puede llevarse un vehículo reservado
+  por otro.
+- Si el viaje viene de una reserva, se marca como usada (FULFILLED) en
+  reservations ANTES de guardar el viaje. Así la reserva no caduca a mitad
+  del viaje y no se puede usar dos veces.
 - Al finalizar se calcula la duración y el coste preliminar.
 - Finalizar es idempotente: si el viaje ya estaba FINISHED se devuelve
   tal cual y NO se publica otro RideFinished.
@@ -15,8 +21,8 @@ import uuid
 from collections.abc import Callable
 from datetime import datetime, timezone
 
-from .domain.model import Ride, RideNotFound, RideStatus
-from .ports.ports import AvailabilityChecker, EventPublisher, RideRepository
+from .domain.model import Ride, RideNotFound, RideStatus, VehicleNotAvailable
+from .ports.ports import AvailabilityChecker, EventPublisher, ReservationClient, RideRepository
 
 UNLOCK_FEE = 0.50  # euros por desbloquear
 PRICE_PER_MIN = 0.15  # euros por minuto
@@ -37,11 +43,13 @@ class RideService:
         availability_checker: AvailabilityChecker | None,
         event_publisher: EventPublisher,
         clock: Callable[[], datetime] = utc_now,
+        reservation_client: ReservationClient | None = None,
     ):
         self.ride_repository = ride_repository
         self.availability_checker = availability_checker
         self.event_publisher = event_publisher
         self.clock = clock
+        self.reservation_client = reservation_client
 
     def check_health(self) -> None:
         """Comprueba que todos los puertos responden (lo usa /health)."""
@@ -61,9 +69,17 @@ class RideService:
     def start_ride(
         self, user_id: str, vehicle_id: str, origin_zone: str, reservation_id: str | None = None
     ) -> Ride:
+        # 1. ¿Se puede usar el vehículo?
         if self.availability_checker is not None:
-            self.availability_checker.check_vehicle(vehicle_id)
+            status = self.availability_checker.check_vehicle(vehicle_id)
+            if status == "RESERVED" and reservation_id is None:
+                raise VehicleNotAvailable(f"{vehicle_id} está reservado por otro usuario")
 
+        # 2. Si viene de una reserva, se consume (valida usuario y vehículo).
+        if reservation_id is not None and self.reservation_client is not None:
+            self.reservation_client.fulfill(reservation_id, user_id, vehicle_id)
+
+        # 3. Guardar el viaje
         ride = Ride(
             ride_id=str(uuid.uuid4()),
             user_id=user_id,
@@ -75,7 +91,7 @@ class RideService:
         )
         self.ride_repository.save(ride)
 
-        # 3. Avisar al resto del sistema (availability pondrá el vehículo en IN_USE)
+        # 4. Avisar al resto del sistema (availability pondrá el vehículo en IN_USE)
         self.event_publisher.publish(
             "RideStarted",
             {
