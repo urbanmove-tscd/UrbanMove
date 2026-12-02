@@ -20,8 +20,18 @@ IDENTITY = "http://localhost:8001"
 AVAILABILITY = "http://localhost:8004"
 
 VEHICLES = [
-    {"vehicle_type": "SCOOTER", "model": "Xiaomi Pro 2", "purchase_date": "2026-01-10", "initial_zone": "Z01"},
-    {"vehicle_type": "SCOOTER", "model": "Xiaomi Pro 2", "purchase_date": "2026-01-10", "initial_zone": "Z01"},
+    {
+        "vehicle_type": "SCOOTER",
+        "model": "Xiaomi Pro 2",
+        "purchase_date": "2026-01-10",
+        "initial_zone": "Z01",
+    },
+    {
+        "vehicle_type": "SCOOTER",
+        "model": "Xiaomi Pro 2",
+        "purchase_date": "2026-01-10",
+        "initial_zone": "Z01",
+    },
     {"vehicle_type": "BIKE", "model": "Cowboy 4", "purchase_date": "2026-02-01", "initial_zone": "Z01"},
     {"vehicle_type": "BIKE", "model": "Cowboy 4", "purchase_date": "2026-02-01", "initial_zone": "Z02"},
     {"vehicle_type": "SCOOTER", "model": "Segway Max", "purchase_date": "2026-03-15", "initial_zone": "Z02"},
@@ -68,7 +78,9 @@ def main():
     if status == 200:
         print(f"availability tiene {len(resp)} vehículos:")
         for v in resp:
-            print(f"  {v['vehicle_id']}  {v['vehicle_type']:<7} {v['zone_id']}  {v['status']}  {v['battery_level']}%")
+            print(
+                f"  {v['vehicle_id']}  {v['vehicle_type']:<7} {v['zone_id']}  {v['status']}  {v['battery_level']}%"
+            )
     else:
         print(f"No se pudo consultar availability: {status} {resp}")
 
