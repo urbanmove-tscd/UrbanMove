@@ -61,7 +61,8 @@ Esto arranca LocalStack (crea el tópico SNS, las colas SQS, la DLQ y el bucket 
 
 ## Almacenamiento de eventos
 
-<img width="638" height="602" alt="image" src="https://github.com/user-attachments/assets/d8e8cfde-7cd0-4319-ac79-ee1c2ea2a4eb" />
+<img width="1077" height="552" alt="image" src="https://github.com/user-attachments/assets/caa2349a-76cd-48ec-92e6-9d3be8706c4d" />
+
 
 
 ## Contenedores
