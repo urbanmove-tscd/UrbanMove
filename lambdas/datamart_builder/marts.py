@@ -173,3 +173,15 @@ def build_flota(events: list[dict]) -> list[dict]:
         {"zone_id": zone, "vehicle_type": vtype, "status": status, "vehicles": n}
         for (zone, vtype, status), n in sorted(counts.items())
     ]
+
+
+def build_all(events: list[dict]) -> dict[str, list[dict]]:
+    """Calcula todos los data marts a partir de la misma lista de eventos."""
+    return {
+        "viajes": build_viajes(events),
+        "reservas": build_reservas(events),
+        "usuarios": build_usuarios(events),
+        "usuarios_activos": build_usuarios_activos(events),
+        "flota": build_flota(events),
+        # "demanda": build_demanda(events),   ← cuando la hagáis
+    }
