@@ -11,7 +11,7 @@ from datetime import datetime
 
 def build_viajes(events: list[dict]) -> list[dict]:
     """Viajes por zona de origen, zona de destino y hora: número y duración media."""
-    #date -> (origin_zone, destination_zone, hour) -> {"rides": n, "total_min": m}
+    # date -> (origin_zone, destination_zone, hour) -> {"rides": n, "total_min": m}
     groups = defaultdict(lambda: {"rides": 0, "total_min": 0.0})
 
     for event in events:
@@ -36,6 +36,7 @@ def build_viajes(events: list[dict]) -> list[dict]:
             }
         )
     return rows
+
 
 RESERVATION_COUNTERS = {
     "VehicleReserved": "created",
@@ -76,7 +77,7 @@ ACTIVITY_EVENTS = {"VehicleReserved", "RideStarted"}
 def build_usuarios(events: list[dict]) -> list[dict]:
     """Actividad por usuario: reservas, viajes, cancelaciones y última actividad."""
     groups = defaultdict(lambda: {"reservations": 0, "rides": 0, "cancellations": 0, "last_activity": ""})
-    #user_id -> {"reservations": n, "rides": n, "cancellations": n, "last_activity": timestamp}
+    # user_id -> {"reservations": n, "rides": n, "cancellations": n, "last_activity": timestamp}
 
     for event in events:
         counter = USER_COUNTERS.get(event["event_type"])
