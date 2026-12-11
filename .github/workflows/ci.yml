@@ -47,9 +47,43 @@ jobs: # se corren varios jobs en paralelo, cada uno con un nombre y un conjunto 
           name: test-results-${{ matrix.service }} #nombre del artefacto que se sube a github
           path: test-results-${{ matrix.service }}.xml #ruta al archivo de resultados
 
+  lambdas: # prueba cada Lambda por separado y publica los .zip desplegables como artefactos
+    name: Lambdas (tests y empaquetado)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - run: pip install -r requirements-dev.txt
+      - name: Tests de la librería común
+        working-directory: lambdas
+        run: PYTHONPATH=. python -m pytest -q lambda_shared/tests --junitxml=../test-results-lambda_shared.xml
+      - name: Tests de cada Lambda
+        working-directory: lambdas
+        run: |
+          for fn in datalake_ingest reservation_expiration maintenance_detector datamart_builder relocation_planner; do
+            echo "::group::$fn"
+            (cd $fn && PYTHONPATH=.:.. python -m pytest -q --junitxml=../../test-results-lambda-$fn.xml) || exit 1
+            echo "::endgroup::"
+          done
+      - name: Empaquetar Lambdas
+        run: python lambdas/package.py lambdas/dist
+      - name: Publicar paquetes de las Lambdas
+        uses: actions/upload-artifact@v4
+        with:
+          name: lambdas-${{ github.sha }}
+          path: lambdas/dist/*.zip
+      - name: Publicar resultados de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-lambdas
+          path: test-results-lambda*.xml
+
   docker: #prueba que se pueda construir la imagen de docker de cada servicio, si no se puede construir la imagen, el workflow falla
     name: Docker build ${{ matrix.service }}
-    needs: [lint, test] # esperar a que los jobs de lint y test terminen antes de ejecutar este job
+    needs: [lint, test, lambdas] # esperar a que los jobs de lint y test terminen antes de ejecutar este job
     runs-on: ubuntu-latest
     strategy:
       matrix:

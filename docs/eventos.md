@@ -36,15 +36,15 @@ El código que construye y publica los eventos está en `shared/urbanmove_common
 |---|---|---|---|
 | `UserRegistered` | profiles | history, datalake | `user_id`, `email`, `registered_at` |
 | `VehiclePurchased` | inventory | availability, history, datalake | `vehicle_id`, `vehicle_type`, `model`, `purchase_date`, `initial_zone` |
-| `VehicleReserved` | reservations | availability, history, datalake, Lambda expiración | `reservation_id`, `user_id`, `vehicle_id`, `zone_id`, `expires_at` |
+| `VehicleReserved` | reservations | availability, history, datalake | `reservation_id`, `user_id`, `vehicle_id`, `zone_id`, `expires_at` |
 | `ReservationCancelled` | reservations | availability, history, datalake | `reservation_id`, `user_id`, `vehicle_id` |
-| `ReservationExpired` | reservations (vía Lambda) | availability, history, datalake | `reservation_id`, `user_id`, `vehicle_id` |
+| `ReservationExpired` | reservations (cuando la Lambda `reservation_expiration` llama a `expire-overdue`) | availability, history, datalake | `reservation_id`, `user_id`, `vehicle_id` |
 | `RideStarted` | rides | availability, history, datalake | `ride_id`, `user_id`, `reservation_id`, `vehicle_id`, `origin_zone`, `started_at` |
-| `RideFinished` | rides | availability, history, datalake | `ride_id`, `user_id`, `vehicle_id`, `origin_zone`, `destination_zone`, `duration_min`, `cost`, `battery_level` |
+| `RideFinished` | rides | availability, history, datalake, Lambda detección mantenimiento | `ride_id`, `user_id`, `vehicle_id`, `origin_zone`, `destination_zone`, `duration_min`, `cost`, `battery_level` |
 | `VehicleBatteryLow` | availability (telemetría) | Lambda detección mantenimiento, history, datalake | `vehicle_id`, `battery_level`, `zone_id` |
 | `VehicleWithdrawnForMaintenance` | maintenance | availability, history, datalake | `order_id`, `vehicle_id`, `reason` (`CHARGE` / `REPAIR` / `REVIEW`) |
 | `VehicleReturnedToService` | maintenance | availability, history, datalake | `order_id`, `vehicle_id`, `zone_id` |
-| `DemandHotspotDetected` | Lambda recolocación / analytics | relocation, history, datalake | `zone_id`, `available`, `demand_last_hour`, `vehicle_type` |
+| `DemandHotspotDetected` | Lambda `relocation_planner` | history, datalake (la orden se crea en relocation por HTTP) | `zone_id`, `available`, `demand_last_hour`, `vehicle_type` |
 | `RelocationOrderCreated` | relocation | history, datalake | `order_id`, `from_zone`, `to_zone`, `vehicle_type`, `quantity` |
 | `RelocationOrderCompleted` | relocation | availability, history, datalake | `order_id`, `from_zone`, `to_zone`, `vehicle_ids`, `delay_min` |
 

@@ -54,7 +54,9 @@ Orden de arranque:
    - la dead-letter queue `urbanmove-dlq`;
    - una cola SQS por consumidor (`urbanmove-history`, `urbanmove-availability`, `urbanmove-profiles`, `urbanmove-datalake-ingest`, `urbanmove-maintenance-detector`), suscrita al tópico y con redirección a la DLQ tras 3 fallos;
    - el bucket `urbanmove-datalake` con las capas `raw/`, `trusted/` y `curated/`.
-2. Los microservicios esperan a que LocalStack pase su *health check* (que el tópico exista) antes de arrancar. Así nunca intentan publicar en un bus que todavía no existe.
+2. Después ejecuta `infra/localstack/deploy-lambdas.sh`, que empaqueta las 5 Lambdas con `lambdas/package.py`, las crea (o actualiza su código) y las conecta a su disparador: las colas `urbanmove-datalake-ingest` y `urbanmove-maintenance-detector`, o reglas de EventBridge cada minuto. Ver [lambdas.md](lambdas.md).
+3. Los microservicios esperan a que LocalStack pase su *health check* (que el tópico exista) antes de arrancar. Así nunca intentan publicar en un bus que todavía no existe.
+4. El dashboard arranca en http://localhost:8080.
 
 **3. Cargar datos de prueba**
 
@@ -72,7 +74,15 @@ El script no escribe en ninguna base de datos directamente: llama a las APIs igu
 
 Solo usa la librería estándar de Python, no hay que instalar nada.
 
-**4. Comprobar**
+**4. Recorrer los flujos de la demo**
+
+```powershell
+python scripts/demo_flujos.py
+```
+
+Crea la flota, hace el flujo de usuario, simula batería baja (la Lambda crea la orden de mantenimiento) y genera demanda en Z01 hasta que se crea una orden de recolocación. Ver [fallos.md](fallos.md) para los escenarios de fallo.
+
+**5. Comprobar**
 
 Cada servicio expone su documentación interactiva en `http://localhost:<puerto>/docs` y su estado en `http://localhost:<puerto>/health`.
 
@@ -98,8 +108,9 @@ Como todo se ejecuta en local con LocalStack, no se crea ningún recurso en AWS 
 
 Definido en `.github/workflows/ci.yml`. Se ejecuta en cada push a `main` y en cada pull request:
 
-1. **Lint:** comprueba estilo y formato con ruff.
+1. **Lint:** comprueba estilo y formato con ruff (servicios, Lambdas, apps y scripts).
 2. **Tests:** ejecuta pytest de cada uno de los 10 servicios en paralelo y publica los resultados como artefactos.
-3. **Docker build:** solo si lint y tests pasan, construye la imagen de cada servicio.
+3. **Lambdas:** ejecuta los tests de cada Lambda por separado, las empaqueta con `lambdas/package.py` y publica los .zip como artefactos (`lambdas-<commit>`).
+4. **Docker build:** solo si lint, tests y Lambdas pasan, construye la imagen de cada servicio.
 
 ![Pipeline de CI](img/pipeline-ci.png)

@@ -14,9 +14,16 @@ Cada microservicio es el **único dueño** de sus tablas. Ningún servicio lee n
 | history | `history` | Copia de todos los eventos relevantes, indexada por usuario y vehículo (`event_id` como clave → idempotente) | API `/history/users/{id}`, `/history/vehicles/{id}` |
 | maintenance | `maintenance_orders` | Órdenes de mantenimiento: vehículo, tipo (CHARGE / REPAIR / REVIEW), estado | API `/orders`; eventos `VehicleWithdrawnForMaintenance`, `VehicleReturnedToService` |
 | relocation | `relocation_orders` | Órdenes de recolocación: zona origen y destino, tipo, cantidad, vehículos movidos, estado | API `/orders`; eventos `RelocationOrderCreated`, `RelocationOrderCompleted` |
-| analytics | (pendiente) | Lee los data marts de `curated/` | API para el dashboard |
+| analytics | (sin SQLite) `curated/` del Data Lake, solo lectura | Lee los 9 data marts y calcula indicadores; caché en memoria de 15 s | API `/marts` y `/kpis/*` para el dashboard |
 
-**Fuera de los microservicios:** el Data Lake (`s3://urbanmove-datalake`) no es de ningún microservicio. Lo escribe la Lambda `datalake_ingest` y lo lee analytics. Ningún servicio lo usa como base de datos transaccional.
+**Fuera de los microservicios:** el Data Lake (`s3://urbanmove-datalake`) no es de ningún microservicio y ningún servicio lo usa como base de datos transaccional.
+
+| Capa | La escribe | La lee |
+|---|---|---|
+| `raw/`, `trusted/`, `quarantine/` | Lambda `datalake_ingest` | Lambda `datamart_builder` (trusted) |
+| `curated/` | Lambda `datamart_builder` | analytics, Lambda `relocation_planner` |
+
+Ver [data-lake.md](data-lake.md).
 
 ## ¿Por qué hay dos tablas `vehicles`?
 

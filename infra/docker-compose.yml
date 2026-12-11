@@ -1,9 +1,11 @@
 # Levantar la aplicación COMPLETA (11 servicios) con docker compose 
 # Uso (desde la raíz del repo):  docker compose -f infra/docker-compose.yml up --build
 #
-# - localstack: simula AWS (SNS, SQS, S3, Lambda). Al arrancar ejecuta
+# - localstack: simula AWS (SNS, SQS, S3, Lambda, EventBridge). Al arrancar ejecuta
 #   infra/localstack/init-aws.sh, que crea el bus de eventos, las colas,
-#   la DLQ y el bucket del Data Lake.
+#   la DLQ y el bucket del Data Lake, y después deploy-lambdas.sh, que
+#   empaqueta y despliega las 5 Lambdas.
+# - dashboard: http://localhost:8080 (apps/dashboard)
 # - Cada microservicio tiene su propio contenedor y su propio volumen de datos.
 #   Swagger de cada uno: http://localhost:<puerto>/docs
 
@@ -20,10 +22,15 @@ services:
     ports:
       - "4566:4566"
     environment:
-      SERVICES: sns,sqs,s3,lambda,logs,iam
+      SERVICES: sns,sqs,s3,lambda,logs,iam,events
       DEFAULT_REGION: us-east-1
+      # Las Lambdas se ejecutan en contenedores de esta red: así llegan a
+      # los microservicios (http://reservations:8000...) y a LocalStack.
+      LAMBDA_DOCKER_NETWORK: urbanmove
     volumes:
-      - ./localstack/init-aws.sh:/etc/localstack/init/ready.d/init-aws.sh
+      - ./localstack/init-aws.sh:/etc/localstack/init/ready.d/01-init-aws.sh
+      - ./localstack/deploy-lambdas.sh:/etc/localstack/init/ready.d/02-deploy-lambdas.sh
+      - ../lambdas:/opt/urbanmove/lambdas:ro
       - /var/run/docker.sock:/var/run/docker.sock
     healthcheck:
       test: ["CMD", "bash", "-c", "awslocal sns list-topics | grep -q urbanmove-events"]
@@ -184,12 +191,34 @@ services:
       - "8010:8000"
     environment:
       <<: *service-env
+      DATALAKE_BUCKET: urbanmove-datalake
     volumes:
       - analytics-data:/data
     depends_on:
       localstack:
         condition: service_healthy
     restart: unless-stopped
+
+  # Dashboard operativo (apps/dashboard): servidor Python sin dependencias
+  # que agrega analytics, las órdenes y el /health de todos los servicios.
+  dashboard:
+    image: python:3.12-slim
+    working_dir: /app
+    command: ["python", "server.py"]
+    ports:
+      - "8080:8080"
+    environment:
+      DASHBOARD_PORT: "8080"
+      SERVICES_HOST_MODE: compose
+    volumes:
+      - ../apps/dashboard:/app:ro
+    depends_on:
+      - analytics
+    restart: unless-stopped
+
+networks:
+  default:
+    name: urbanmove
 
 volumes:
   identity-data:

@@ -85,4 +85,18 @@ Todos los servicios exponen `GET /health`.
 | POST | `/orders/{order_id}/complete` | Completada |
 
 ## analytics (8010)
-(pendiente)
+| Método | Ruta | Qué hace |
+|---|---|---|
+| GET | `/marts` | Data marts disponibles, filas y fecha de generación |
+| GET | `/marts/{name}` | Filas de un data mart (404 si no existe o aún no se ha generado) |
+| GET | `/kpis/overview` | Todos los indicadores en una llamada (lo usa el dashboard) |
+| GET | `/kpis/fleet` | Vehículos por estado, tipo y zona |
+| GET | `/kpis/demand?zone=&vehicle_type=&status=` | Disponibilidad frente a demanda; zonas con déficit o exceso |
+| GET | `/kpis/reservations` | Reservas creadas, canceladas, caducadas y % sin usar |
+| GET | `/kpis/rides` | Viajes por hora, duración media y rutas más frecuentes |
+| GET | `/kpis/maintenance` | Vehículos fuera de servicio y tiempos de mantenimiento |
+| GET | `/kpis/operations` | Recolocaciones creadas, completadas y retraso medio |
+| GET | `/kpis/users` | Usuarios activos, con más viajes y con más cancelaciones |
+| GET | `/kpis/system` | Antigüedad de los data marts y mensajes en la DLQ |
+
+`503` si el Data Lake no está accesible y no hay copia en caché. Detalle de cada data mart: [../data-lake.md](../data-lake.md).
