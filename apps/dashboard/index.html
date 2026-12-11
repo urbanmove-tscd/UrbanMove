@@ -1,0 +1,272 @@
+<!DOCTYPE html>
+<html lang="es">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>UrbanMove · Dashboard operativo</title>
+<style>
+  :root {
+    color-scheme: light;
+    --page: #f9f9f9; --surface: #ffffff; --ink: #191919; --ink-2: #666666;
+    --grid: #e7e7e7; --axis: #c2c2c2; --ring: rgba(11,11,11,0.10);
+    --bar: #257de0; --bar-2: #f47230;
+    --good: #0aac23; --good-ink: #006c10; --warning: #fbb315; --serious: #f18a59; --critical: #dc3c3d;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root:where(:not([data-theme="light"])) {
+      color-scheme: dark;
+      --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+      --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+      --bar: #338ced; --bar-2: #e76624; --good-ink: #53c556;
+    }
+  }
+  :root[data-theme="dark"] {
+    color-scheme: dark;
+    --page: #0b0b0b; --surface: #191919; --ink: #efefef; --ink-2: #9c9c9c;
+    --grid: #303030; --axis: #474747; --ring: rgba(255,255,255,0.10);
+    --bar: #338ced; --bar-2: #e76624; --good-ink: #53c556;
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--page); color: var(--ink);
+         font: 14px/1.45 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+  header { display: flex; flex-wrap: wrap; gap: 8px 24px; align-items: baseline;
+           padding: 20px 24px 8px; }
+  h1 { font-size: 20px; margin: 0; }
+  h2 { font-size: 14px; margin: 0 0 12px; font-weight: 600; }
+  .muted { color: var(--ink-2); }
+  .small { font-size: 12px; }
+  main { padding: 8px 24px 32px; display: grid; gap: 16px;
+         grid-template-columns: repeat(auto-fit, minmax(320px, 1fr)); }
+  .card { background: var(--surface); border-radius: 10px; box-shadow: 0 0 0 1px var(--ring);
+          padding: 16px; min-width: 0; }
+  .wide { grid-column: 1 / -1; }
+  .tiles { display: grid; gap: 12px; grid-template-columns: repeat(auto-fit, minmax(140px, 1fr)); }
+  #tiles { grid-template-columns: repeat(auto-fit, minmax(128px, 1fr)); }
+  .tile .value { font-size: 26px; font-weight: 600; font-variant-numeric: tabular-nums; }
+  .tile .label { color: var(--ink-2); font-size: 12px; }
+  .health { display: grid; gap: 8px; grid-template-columns: repeat(auto-fit, minmax(150px, 1fr)); }
+  .svc { display: flex; justify-content: space-between; gap: 8px; padding: 8px 10px; border-radius: 8px;
+         box-shadow: 0 0 0 1px var(--ring); }
+  .badge { display: inline-flex; align-items: center; gap: 4px; font-size: 12px; font-weight: 600;
+           padding: 1px 8px; border-radius: 999px; white-space: nowrap; }
+  .b-good { background: var(--good); color: #fff; }
+  .b-critical { background: var(--critical); color: #fff; }
+  .b-warning { background: var(--warning); color: #0b0b0b; }
+  .b-neutral { box-shadow: 0 0 0 1px var(--ring); color: var(--ink-2); }
+  .hbars { display: grid; gap: 6px; }
+  .hbar { display: grid; grid-template-columns: 140px 1fr 44px; align-items: center; gap: 8px; }
+  .hbar .track { height: 14px; border-left: 1px solid var(--axis); }
+  .hbar .fill { height: 100%; background: var(--bar); border-radius: 0 4px 4px 0; min-width: 0; }
+  .hbar .num { text-align: right; font-variant-numeric: tabular-nums; }
+  .vbars { display: flex; align-items: flex-end; gap: 2px; height: 140px; border-bottom: 1px solid var(--axis);
+           background: repeating-linear-gradient(to top, transparent 0 34px, var(--grid) 34px 35px); }
+  .vbars .col { flex: 1; display: flex; align-items: flex-end; height: 100%; cursor: default; }
+  .vbars .col > div { width: 100%; background: var(--bar); border-radius: 4px 4px 0 0; }
+  .vbars.alt .col > div { background: var(--bar-2); }
+  .vbars .col:hover > div { opacity: .8; }
+  .axis { display: flex; justify-content: space-between; font-size: 11px; color: var(--ink-2); margin-top: 4px; }
+  table { width: 100%; border-collapse: collapse; font-variant-numeric: tabular-nums; }
+  th, td { text-align: left; padding: 6px 8px; border-bottom: 1px solid var(--grid); }
+  th { color: var(--ink-2); font-weight: 500; font-size: 12px; }
+  td.n, th.n { text-align: right; }
+  .scroll { overflow-x: auto; }
+  .empty { color: var(--ink-2); font-style: italic; }
+  #tip { position: fixed; pointer-events: none; background: var(--surface); color: var(--ink);
+         box-shadow: 0 2px 10px rgba(0,0,0,.18), 0 0 0 1px var(--ring); border-radius: 6px;
+         padding: 6px 8px; font-size: 12px; display: none; z-index: 10; }
+  button { font: inherit; padding: 4px 10px; border-radius: 6px; border: 0; cursor: pointer;
+           background: var(--surface); color: var(--ink); box-shadow: 0 0 0 1px var(--ring); }
+  @media (max-width: 480px) { header, main { padding-left: 16px; padding-right: 16px; }
+    .hbar { grid-template-columns: 96px 1fr 36px; } }
+</style>
+</head>
+<body>
+<header>
+  <h1>UrbanMove · Dashboard operativo</h1>
+  <span class="muted small" id="updated">Cargando…</span>
+  <span style="margin-left:auto"><label class="small"><input type="checkbox" id="auto" checked> Actualizar cada 10 s</label>
+  <button id="refresh">Actualizar</button></span>
+</header>
+<main>
+  <section class="card wide">
+    <h2>Salud del sistema</h2>
+    <div class="health" id="health"></div>
+    <p class="small muted" id="system"></p>
+  </section>
+
+  <section class="card wide"><div class="tiles" id="tiles"></div></section>
+
+  <section class="card">
+    <h2>Recursos por estado</h2>
+    <div class="hbars" id="fleet"></div>
+    <p class="small muted" id="fleet-type"></p>
+  </section>
+
+  <section class="card">
+    <h2>Zonas: disponibilidad frente a demanda (última hora)</h2>
+    <div class="scroll"><table id="zones"></table></div>
+    <p class="small muted">Déficit: menos de 3 disponibles y más de 10 intentos de uso. Genera una orden de recolocación.</p>
+  </section>
+
+  <section class="card">
+    <h2>Viajes por franja horaria</h2>
+    <div class="vbars" id="rides-hour"></div>
+    <div class="axis"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>23 h</span></div>
+    <p class="small muted" id="rides-extra"></p>
+  </section>
+
+  <section class="card">
+    <h2>Reservas y viajes sin reserva por franja horaria</h2>
+    <div class="vbars alt" id="demand-hour"></div>
+    <div class="axis"><span>0 h</span><span>6 h</span><span>12 h</span><span>18 h</span><span>23 h</span></div>
+    <div class="scroll"><table id="res-zone"></table></div>
+  </section>
+
+  <section class="card">
+    <h2>Órdenes de mantenimiento</h2>
+    <div class="tiles" id="maint-status"></div>
+    <div class="scroll"><table id="maint-open"></table></div>
+    <p class="small muted" id="maint-extra"></p>
+  </section>
+
+  <section class="card">
+    <h2>Órdenes de recolocación</h2>
+    <div class="tiles" id="reloc-status"></div>
+    <div class="scroll"><table id="reloc-open"></table></div>
+    <p class="small muted" id="reloc-extra"></p>
+  </section>
+</main>
+<div id="tip"></div>
+<script>
+const STATUS_LABELS = {
+  AVAILABLE: "Disponibles", RESERVED: "Reservados", IN_USE: "En uso", LOW_BATTERY: "Batería baja",
+  WITHDRAWN: "Retirados", CHARGING: "En carga", REPAIRING: "En reparación",
+  READY_FOR_SERVICE: "Listos para volver", RETIRED: "Dados de baja",
+};
+const ORDER_LABELS = { OPEN: "Abiertas", ASSIGNED: "Asignadas", IN_PROGRESS: "En curso", COMPLETED: "Completadas" };
+const $ = (id) => document.getElementById(id);
+const esc = (v) => String(v ?? "").replace(/[&<>"]/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", '"': "&quot;" }[c]));
+const tip = $("tip");
+
+function showTip(e, html) { tip.innerHTML = html; tip.style.display = "block";
+  tip.style.left = Math.min(e.clientX + 12, innerWidth - 220) + "px"; tip.style.top = (e.clientY + 12) + "px"; }
+function hideTip() { tip.style.display = "none"; }
+function bindTips(root) {
+  root.querySelectorAll("[data-tip]").forEach((el) => {
+    el.onmousemove = (e) => showTip(e, el.dataset.tip); el.onmouseleave = hideTip;
+  });
+}
+function badge(kind, icon, text) { return `<span class="badge b-${kind}">${icon} ${esc(text)}</span>`; }
+function table(el, columns, rows) {
+  if (!rows || !rows.length) { el.innerHTML = `<tr><td class="empty">Sin datos todavía</td></tr>`; return; }
+  el.innerHTML = "<tr>" + columns.map((c) => `<th class="${c.n ? "n" : ""}">${c.label}</th>`).join("") + "</tr>" +
+    rows.map((r) => "<tr>" + columns.map((c) => `<td class="${c.n ? "n" : ""}">${c.html ? c.html(r) : esc(r[c.key])}</td>`).join("") + "</tr>").join("");
+}
+function tiles(el, items) {
+  el.innerHTML = items.map(([value, label]) =>
+    `<div class="tile"><div class="value">${esc(value)}</div><div class="label">${esc(label)}</div></div>`).join("");
+}
+function hourBars(el, counts, unit) {
+  const max = Math.max(1, ...counts);
+  el.innerHTML = counts.map((n, h) =>
+    `<div class="col" data-tip="<b>${h}:00–${h}:59</b><br>${n} ${unit}"><div style="height:${(n / max) * 100}%"></div></div>`).join("");
+  bindTips(el);
+}
+
+function render(s) {
+  const a = s.analytics || {};
+  $("updated").textContent = `Actualizado ${new Date().toLocaleTimeString()} · correlation_id ${s.correlation_id}`;
+
+  // Salud
+  $("health").innerHTML = s.health.map((h) => `<div class="svc"><span>${esc(h.service)}</span>${
+    h.ok ? badge("good", "✓", `${h.ms} ms`) : badge("critical", "✕", h.error || "caído")}</div>`).join("");
+  const sys = a.system || {};
+  const dlq = sys.dead_letter_messages;
+  const age = sys.marts_age_seconds;
+  $("system").innerHTML = [
+    `Eventos fallidos en la DLQ: ${dlq == null ? "desconocido" : dlq > 0 ? badge("warning", "!", dlq) : badge("good", "✓", 0)}`,
+    `Data marts: ${age == null ? "aún no generados" : `actualizados hace ${age} s`}`,
+    s.analytics_error ? badge("critical", "✕", `analytics: ${s.analytics_error}`) : "",
+  ].filter(Boolean).join(" · ");
+
+  // Indicadores principales
+  const fleet = a.fleet || { by_status: {}, total: 0, by_type: {} };
+  const res = a.reservations || {}; const rides = a.rides || {}; const ops = a.operations || {};
+  tiles($("tiles"), [
+    [fleet.total ?? 0, "recursos en la flota"],
+    [fleet.by_status.AVAILABLE ?? 0, "disponibles"],
+    [res.created ?? 0, "reservas creadas"],
+    [`${res.unused_pct ?? 0} %`, "reservas sin usar"],
+    [rides.total ?? 0, "viajes terminados"],
+    [`${rides.avg_duration_min ?? 0} min`, "duración media"],
+    [(a.demand?.deficit || []).length, "zonas con déficit"],
+    [ops.completed ?? 0, "recolocaciones completadas"],
+  ]);
+
+  // Flota por estado
+  const max = Math.max(1, ...Object.values(fleet.by_status));
+  $("fleet").innerHTML = Object.keys(STATUS_LABELS).map((k) => {
+    const n = fleet.by_status[k] || 0;
+    return `<div class="hbar" data-tip="<b>${STATUS_LABELS[k]}</b><br>${n} recursos"><span>${STATUS_LABELS[k]}</span>
+      <div class="track"><div class="fill" style="width:${(n / max) * 100}%"></div></div><span class="num">${n}</span></div>`;
+  }).join("");
+  bindTips($("fleet"));
+  $("fleet-type").textContent = "Por tipo: " + (Object.entries(fleet.by_type).map(([t, n]) => `${t} ${n}`).join(" · ") || "sin datos");
+
+  // Zonas
+  const zoneBadge = (r) => r.status === "DEFICIT" ? badge("critical", "▲", "Déficit")
+    : r.status === "EXCESS" ? badge("warning", "▼", "Exceso") : badge("neutral", "•", "Normal");
+  table($("zones"), [
+    { key: "zone_id", label: "Zona" }, { key: "vehicle_type", label: "Tipo" },
+    { key: "available", label: "Disponibles", n: true }, { key: "demand_last_hour", label: "Demanda 1 h", n: true },
+    { label: "Estado", html: zoneBadge },
+  ], (a.demand?.zones || []).slice().sort((x, y) => (x.status === "DEFICIT" ? -1 : 0) - (y.status === "DEFICIT" ? -1 : 0)));
+
+  // Viajes y demanda por hora
+  const rideHours = Array(24).fill(0);
+  (rides.by_hour || []).forEach((r) => { rideHours[r.hour] = r.rides; });
+  hourBars($("rides-hour"), rideHours, "viajes");
+  $("rides-extra").textContent = "Rutas más frecuentes: " +
+    ((rides.top_routes || []).map((r) => `${r.origin_zone}→${r.destination_zone} (${r.rides})`).join(" · ") || "sin datos");
+  const demandHours = Array(24).fill(0);
+  (a.demand?.by_hour || []).forEach((r) => { demandHours[r.hour] += r.demand; });
+  hourBars($("demand-hour"), demandHours, "intentos de uso");
+  table($("res-zone"), [
+    { key: "zone_id", label: "Zona" }, { key: "created", label: "Creadas", n: true },
+    { key: "cancelled", label: "Canceladas", n: true }, { key: "expired", label: "Caducadas", n: true },
+    { label: "% sin usar", n: true, html: (r) => `${r.unused_pct} %` },
+  ], res.by_zone || []);
+
+  // Órdenes
+  const orderTiles = (el, block) => tiles(el, Object.entries(block.by_status).map(([k, n]) => [n, ORDER_LABELS[k] || k]));
+  orderTiles($("maint-status"), s.maintenance_orders);
+  table($("maint-open"), [
+    { key: "order_id", label: "Orden" }, { key: "vehicle_id", label: "Vehículo" },
+    { key: "type", label: "Tipo" }, { label: "Estado", html: (r) => esc(ORDER_LABELS[r.status] || r.status) },
+  ], s.maintenance_orders.open);
+  const m = a.maintenance || {};
+  $("maint-extra").textContent = `Fuera de servicio ahora: ${m.vehicles_out_of_service ?? 0} · ` +
+    `tiempo medio fuera de servicio: ${m.avg_minutes_out_of_service ?? 0} min · avisos de batería baja: ${m.battery_low_alerts ?? 0}`;
+  orderTiles($("reloc-status"), s.relocation_orders);
+  table($("reloc-open"), [
+    { key: "order_id", label: "Orden" }, { label: "Trayecto", html: (r) => `${esc(r.from_zone)} → ${esc(r.to_zone)}` },
+    { key: "vehicle_type", label: "Tipo" }, { key: "quantity", label: "Cant.", n: true },
+    { label: "Estado", html: (r) => esc(ORDER_LABELS[r.status] || r.status) },
+  ], s.relocation_orders.open);
+  $("reloc-extra").textContent = `Creadas (Data Lake): ${ops.created ?? 0} · completadas: ${ops.completed ?? 0} · retraso medio: ${ops.avg_delay_min ?? 0} min`;
+}
+
+async function load() {
+  try {
+    const r = await fetch("/api/summary");
+    render(await r.json());
+  } catch (e) {
+    $("updated").textContent = "No se pudo contactar con el servidor del dashboard";
+  }
+}
+$("refresh").onclick = load;
+setInterval(() => { if ($("auto").checked) load(); }, 10000);
+load();
+</script>
+</body>
+</html>

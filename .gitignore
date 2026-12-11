@@ -9,3 +9,6 @@ outbox.jsonl
 test-results-*.xml
 .env
 .DS_Store
+
+# Paquetes de las Lambdas (los genera lambdas/package.py)
+lambdas/dist/
