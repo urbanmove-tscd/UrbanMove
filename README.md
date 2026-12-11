@@ -24,12 +24,7 @@ apps/          app de usuarios, app de mantenimiento y dashboard
 infra/         docker-compose.yml y script de LocalStack
 docs/          arquitectura, contratos de APIs y eventos, ADRs, evidencias
 ```
-## Estructura de los módulos (Hexagonal)
-
-<img width="1017" height="610" alt="image" src="https://github.com/user-attachments/assets/ba3e8d21-01da-4a31-9e99-cc505f388338" />
-
-<img width="1235" height="537" alt="image" src="https://github.com/user-attachments/assets/2765af1c-4e45-4618-8106-b3af8e1e05f3" />
-
+Cada microservicio sigue una arquitectura hexagonal: ver [docs/arquitectura.md](docs/arquitectura.md).
 
 ## Microservicios
 
@@ -58,26 +53,15 @@ docker compose -f infra/docker-compose.yml up --build
 
 Esto arranca LocalStack (crea el tópico SNS, las colas SQS, la DLQ y el bucket del Data Lake) y los 10 microservicios.
 
+## Construcción y despliegue
 
-## Almacenamiento de eventos
-
-<img width="638" height="602" alt="image" src="https://github.com/user-attachments/assets/d8e8cfde-7cd0-4319-ac79-ee1c2ea2a4eb" />
-
-
-## Contenedores
-
-<img width="856" height="588" alt="image" src="https://github.com/user-attachments/assets/b9ddb6e9-10c3-4064-9403-262867c3b4fd" />
-
-
-## TESTs
-
-<img width="877" height="447" alt="image" src="https://github.com/user-attachments/assets/063b0646-2280-45fa-baef-0d8e44431050" />
+Cómo se construye y arranca cada servicio: ver [docs/despliegue.md](docs/despliegue.md).
 
 ## Identity
 
 El servicio exige la variable `JWT_SECRET` (no hay valor por defecto: si falta, no arranca).
 
-- **Docker Compose:** copia `infra/.env.example` a `infra/.env` y pon tu secreto. Genera uno con
+- **Docker Compose:** crea infra/.env con la línea JWT_SECRET=<secreto>. Genera uno con
   `python -c "import secrets; print(secrets.token_urlsafe(48))"`.
 - **Local con uvicorn** (desde `services/identity`):
   `uvicorn app.main:app --env-file ../../infra/.env`

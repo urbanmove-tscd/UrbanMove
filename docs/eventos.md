@@ -4,6 +4,8 @@ Todos los eventos se publican en el tópico SNS **`urbanmove-events`**. Desde ah
 
 El código que construye y publica los eventos está en `shared/urbanmove_common/events.py`.
 
+![alt text](img/eventos.png)
+
 ## 1. Envoltura común (obligatoria en todos los eventos)
 
 ```json
