@@ -47,9 +47,33 @@ jobs: # se corren varios jobs en paralelo, cada uno con un nombre y un conjunto 
           name: test-results-${{ matrix.service }} #nombre del artefacto que se sube a github
           path: test-results-${{ matrix.service }}.xml #ruta al archivo de resultados
 
+  test-lambdas: # tests de las funciones Lambda (una máquina por Lambda)
+    name: Tests lambda ${{ matrix.lambda }}
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        lambda: [datalake_ingest] # añadir aquí las nuevas Lambdas
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+          cache: pip
+      - run: pip install -r requirements-dev.txt boto3 # boto3 ya viene en el runtime de Lambda; aquí lo instalamos para los tests
+      - name: pytest
+        working-directory: lambdas/${{ matrix.lambda }}
+        run: python -m pytest -q --junitxml=../../test-results-lambda-${{ matrix.lambda }}.xml
+      - name: Publicar resultados de tests
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: test-results-lambda-${{ matrix.lambda }}
+          path: test-results-lambda-${{ matrix.lambda }}.xml
+
   docker: #prueba que se pueda construir la imagen de docker de cada servicio, si no se puede construir la imagen, el workflow falla
     name: Docker build ${{ matrix.service }}
-    needs: [lint, test] # esperar a que los jobs de lint y test terminen antes de ejecutar este job
+    needs: [lint, test, test-lambdas] # esperar a que los jobs de lint y test terminen antes de ejecutar este job
     runs-on: ubuntu-latest
     strategy:
       matrix:
