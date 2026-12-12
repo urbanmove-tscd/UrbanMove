@@ -2,6 +2,8 @@ import json
 import sys
 from pathlib import Path
 
+import pytest
+
 sys.path.insert(0, str(Path(__file__).resolve().parents[1]))  # para importar handler.py
 
 import handler  # noqa: E402
@@ -122,3 +124,29 @@ def test_un_fallo_no_afecta_al_resto_del_lote():
 
     assert result == {"batchItemFailures": [{"itemIdentifier": "msg-1"}]}  # solo se reintenta evt-2
     assert any("evt-1" in k for k in keys_with("trusted/", s3))  # evt-1 sí se guardó
+
+
+@pytest.mark.parametrize("field", ["event_id", "event_type", "source", "correlation_id", "timestamp"])
+@pytest.mark.parametrize("value", [None, "", "   "])
+def test_campo_de_texto_vacio_va_a_rejected(field, value):
+    s3 = FakeS3()
+    handler.handler(sqs_batch(json.dumps(make_event(**{field: value}))), None, s3=s3)
+
+    assert "rejected/msg-0.json" in s3.objects
+    assert not keys_with("trusted/", s3)
+
+
+def test_event_id_no_crea_none_json():
+    s3 = FakeS3()
+    handler.handler(sqs_batch(json.dumps(make_event(event_id=None))), None, s3=s3)
+
+    assert not any("None.json" in k for k in s3.objects)
+    assert "raw/unparseable/msg-0.json" in s3.objects  # raw se crea igualmente
+
+
+def test_schema_version_booleano_va_a_rejected():
+    s3 = FakeS3()
+    handler.handler(sqs_batch(json.dumps(make_event(schema_version=True))), None, s3=s3)
+
+    assert "rejected/msg-0.json" in s3.objects
+    assert not keys_with("trusted/", s3)

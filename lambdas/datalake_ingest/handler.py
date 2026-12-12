@@ -51,6 +51,19 @@ EVENT_TYPES = {
     "RelocationOrderCompleted",
 }
 
+# Campos que tienen que ser texto con contenido
+TEXT_FIELDS = [
+    "event_id",
+    "event_type",
+    "source",
+    "correlation_id",
+    "timestamp",
+]
+
+
+def is_non_empty_str(value) -> bool:
+    return isinstance(value, str) and value.strip() != ""
+
 
 def log(level: str, msg: str, **fields) -> None:
     """Log estructurado en JSON (incluye correlation_id cuando lo hay)."""
@@ -67,11 +80,23 @@ def validate(event: dict) -> list[str]:
     errors = [f"falta el campo '{f}'" for f in REQUIRED_FIELDS if f not in event]
     if errors:
         return errors
+    # Existir no es suficiente: los campos obligatorios deben ser strings no vacíos.
+
+    errors = [
+        f"el campo '{f}' debe ser un texto no vacío" for f in TEXT_FIELDS if not is_non_empty_str(event[f])
+    ]
+
+    if errors:
+        return errors
+
     if event["event_type"] not in EVENT_TYPES:
         errors.append(f"event_type desconocido: '{event['event_type']}'")
     if not isinstance(event["data"], dict):
         errors.append("el campo 'data' debe ser un objeto JSON")
-    if not isinstance(event["schema_version"], int):
+
+    # bool es subclase de int en Python, así que hay que comprobar que sea int pero no bool.
+
+    if not isinstance(event["schema_version"], int) or isinstance(event["schema_version"], bool):
         errors.append("el campo 'schema_version' debe ser un entero")
     try:
         datetime.fromisoformat(event["timestamp"])
@@ -92,13 +117,16 @@ def date_partition(timestamp: str) -> str:
 
 def raw_key(event, message_id: str) -> str:
     """raw/year=2026/month=12/day=10/source=rides/<event_id>.json"""
+    unparseable = f"raw/unparseable/{message_id}.json"
     try:
         partition = date_partition(event["timestamp"])
         source = event["source"]
         name = event["event_id"]
     except (KeyError, TypeError, ValueError):
-        # Evento tan roto que no sabemos su fecha u origen: se guarda igualmente.
-        return f"raw/unparseable/{message_id}.json"
+        return unparseable
+    if not (is_non_empty_str(source) and is_non_empty_str(name)):
+        # Si source o event_id no son strings no vacíos, no se puede construir la ruta.
+        return unparseable
     return f"raw/{partition}/source={source}/{name}.json"
 
 
