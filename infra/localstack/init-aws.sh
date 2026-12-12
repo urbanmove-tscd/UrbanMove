@@ -45,5 +45,30 @@ awslocal lambda create-event-source-mapping \
   --event-source-arn arn:aws:sqs:$REGION:$ACCOUNT:urbanmove-datalake-ingest \
   --batch-size 10 \
   --function-response-types ReportBatchItemFailures
+echo "== Lambda datamart_builder"
+(cd /opt/lambdas/datamart_builder && python -m zipfile -c /tmp/datamart_builder.zip handler.py marts.py)
+awslocal lambda create-function \
+  --function-name urbanmove-datamart-builder \
+  --runtime python3.12 \
+  --handler handler.handler \
+  --zip-file fileb:///tmp/datamart_builder.zip \
+  --role arn:aws:iam::$ACCOUNT:role/lambda-role \
+  --timeout 60 \
+  --environment "Variables={BUCKET=urbanmove-datalake}"
+awslocal lambda wait function-active-v2 --function-name urbanmove-datamart-builder
+
+echo "==EventBridge: ejecutar datamart_builder cada minuto"
+awslocal events put-rule \
+  --name urbanmove-datamart-schedule \
+  --schedule-expression "rate(1 minute)"
+awslocal lambda add-permission \
+  --function-name urbanmove-datamart-builder \
+  --statement-id eventbridge-datamart \
+  --action lambda:InvokeFunction \
+  --principal events.amazonaws.com \
+  --source-arn arn:aws:events:$REGION:$ACCOUNT:rule/urbanmove-datamart-schedule
+awslocal events put-targets \
+  --rule urbanmove-datamart-schedule \
+  --targets "Id=datamart-builder,Arn=arn:aws:lambda:$REGION:$ACCOUNT:function:urbanmove-datamart-builder"
 
 echo "== Infraestructura UrbanMove lista"
