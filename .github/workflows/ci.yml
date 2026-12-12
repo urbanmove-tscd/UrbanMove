@@ -53,7 +53,7 @@ jobs: # se corren varios jobs en paralelo, cada uno con un nombre y un conjunto 
     strategy:
       fail-fast: false
       matrix:
-        lambda: [datalake_ingest] # añadir aquí las nuevas Lambdas
+        lambda: [datalake_ingest, datamart_builder] # añadir aquí las nuevas Lambdas
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
